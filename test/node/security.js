@@ -123,6 +123,14 @@ other.get('/echo-auth', (request_, res) => {
   res.json({ authorization: request_.headers.authorization || null });
 });
 
+other.get('/echo-credentials', (request_, res) => {
+  res.json({
+    authorization: request_.headers.authorization || null,
+    proxyAuthorization: request_.headers['proxy-authorization'] || null,
+    cookie: request_.headers.cookie || null
+  });
+});
+
 for (const type of ['constructor', 'toString', 'hasOwnProperty', '__proto__']) {
   app.get(`/type/${type}`, (request_, res) => {
     res.set('Content-Type', type);
@@ -369,6 +377,30 @@ describe('[security] redirects', () => {
         }
       });
   });
+
+  for (const status of [301, 302, 303, 305, 307, 308]) {
+    it(`should strip credential headers on a cross-origin ${status} redirect`, (done) => {
+      request
+        .get(`${base}/redirect-to`)
+        .query({ status, to: `${otherBase}/echo-credentials` })
+        .set('Authorization', 'Bearer secret-token')
+        .set('Proxy-Authorization', 'Basic cHJveHk6c2VjcmV0')
+        .set('Cookie', 'session=secret')
+        .end((error, res) => {
+          try {
+            assert.ifError(error);
+            assert.deepStrictEqual(res.body, {
+              authorization: null,
+              proxyAuthorization: null,
+              cookie: null
+            });
+            done();
+          } catch (err) {
+            done(err);
+          }
+        });
+    });
+  }
 
   it('should keep auto-type credentials on a same-origin redirect', (done) => {
     request

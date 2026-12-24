@@ -761,10 +761,12 @@ Request.prototype._redirect = function (res) {
     this._data = null;
   }
 
-  // 307 preserves method
-  // 308 preserves method
-  if ((res.statusCode === 307 || res.statusCode === 308) && changesOrigin) {
+  // 305/307/308 preserve method.
+  // Credentials must never follow a redirect to another origin, whatever the
+  // status code that triggered it (305 previously skipped every branch above).
+  if (changesOrigin) {
     delete headers.authorization;
+    delete headers['proxy-authorization'];
     delete headers.cookie;
   }
 
